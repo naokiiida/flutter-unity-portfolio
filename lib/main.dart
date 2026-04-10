@@ -1,37 +1,38 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_unity_portfolio/screens/no_interaction_screen.dart';
-import 'package:flutter_unity_portfolio/screens/orientation_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'menu_screen.dart';
-import 'screens/api_screen.dart';
-import 'screens/loader_screen.dart';
-import 'screens/simple_screen.dart';
+import 'screens/keyboard_screen.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const ProviderScope(child: App()));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class App extends StatelessWidget {
+  const App({super.key});
 
-  // This widget is the root of your application.
+  static const _seed = Color(0xFF4D80E6);
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Unity Demo',
+      title: 'Sync24 Viewer',
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
       theme: ThemeData(
-        primarySwatch: Colors.blue,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _seed,
+          brightness: Brightness.light,
+        ),
+        useMaterial3: true,
       ),
-      initialRoute: '/',
-      routes: {
-        '/': (context) => const MenuScreen(),
-        '/simple': (context) => const SimpleScreen(),
-        '/loader': (context) => const LoaderScreen(),
-        '/orientation': (context) => const OrientationScreen(),
-        '/api': (context) => const ApiScreen(),
-        '/none': (context) => const NoInteractionScreen(),
-      },
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _seed,
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
+      home: const KeyboardScreen(),
     );
   }
 }
