@@ -10,10 +10,33 @@ import '../providers/keyboard_state.dart';
 import '../widgets/keyboard_2d.dart';
 import '../widgets/layer_selector.dart';
 
-class KeyboardScreen extends ConsumerWidget {
+class KeyboardScreen extends ConsumerStatefulWidget {
   const KeyboardScreen({super.key});
 
-  void _sendEvent(WidgetRef ref, Map<String, dynamic> event) {
+  @override
+  ConsumerState<KeyboardScreen> createState() => _KeyboardScreenState();
+}
+
+class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    _syncBackground();
+  }
+
+  void _sendEvent(Map<String, dynamic> event) {
     final controller = ref.read(appProvider).unityController;
     controller?.postMessage(
       'KeyboardController',
@@ -22,18 +45,28 @@ class KeyboardScreen extends ConsumerWidget {
     );
   }
 
-  void _onKeyTap(WidgetRef ref, int index) {
-    ref.read(keyboardProvider.notifier).pressKey(index);
-    _sendEvent(ref, {'action': 'keyPress', 'keyIndex': index});
+  void _syncBackground() {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    _sendEvent({
+      'action': 'setBackground',
+      'r': bg.r,
+      'g': bg.g,
+      'b': bg.b,
+    });
   }
 
-  void _onLayerChange(WidgetRef ref, int layer) {
+  void _onKeyTap(int index) {
+    ref.read(keyboardProvider.notifier).pressKey(index);
+    _sendEvent({'action': 'keyPress', 'keyIndex': index});
+  }
+
+  void _onLayerChange(int layer) {
     ref.read(keyboardProvider.notifier).setLayer(layer);
-    _sendEvent(ref, {'action': 'layerChange', 'layer': layer});
+    _sendEvent({'action': 'layerChange', 'layer': layer});
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -49,6 +82,8 @@ class KeyboardScreen extends ConsumerWidget {
                   onUnityCreated: (controller) {
                     controller.resume();
                     ref.read(appProvider.notifier).setUnityController(controller);
+                    // Sync background after Unity is ready
+                    Future.delayed(const Duration(milliseconds: 500), _syncBackground);
                   },
                   useAndroidViewSurface: false,
                 ),
@@ -60,7 +95,7 @@ class KeyboardScreen extends ConsumerWidget {
             // Layer selector
             PointerInterceptor(
               child: LayerSelector(
-                onLayerChanged: (layer) => _onLayerChange(ref, layer),
+                onLayerChanged: _onLayerChange,
               ),
             ),
 
@@ -73,7 +108,7 @@ class KeyboardScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Keyboard2D(
-                    onKeyTap: (index) => _onKeyTap(ref, index),
+                    onKeyTap: _onKeyTap,
                   ),
                 ),
               ),
