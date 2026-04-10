@@ -1,0 +1,24 @@
+name: flutter_unity_portfolio
+description: ZMK keyboard companion app with Unity 3D visualization
+
+publish_to: "none"
+
+environment:
+  sdk: ">=3.2.0 <4.0.0"
+
+dependencies:
+  cupertino_icons: ^1.0.0
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  flutter_unity_widget_2: ^6000.1.0+1
+  pointer_interceptor: ^0.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/

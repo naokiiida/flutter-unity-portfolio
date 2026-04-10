@@ -1,0 +1,43 @@
+# Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.metadata
+pubspec.lock
+
+# Android
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/unityLibrary/
+*.apk
+*.aab
+
+# iOS
+ios/UnityLibrary/
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+**/DerivedData/
+*.xcworkspace/xcuserdata/
+
+# Unity
+unity/DemoApp/Library/
+unity/DemoApp/Temp/
+unity/DemoApp/Logs/
+unity/DemoApp/UserSettings/
+unity/DemoApp/obj/
+unity/DemoApp/Builds/
+unity/DemoApp/MemoryCaptures/
+unity/DemoApp/*.csproj
+unity/DemoApp/*.sln
+
+# OS
+.DS_Store
+*.swp
