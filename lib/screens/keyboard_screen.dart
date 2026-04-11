@@ -33,7 +33,10 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
 
   @override
   void didChangePlatformBrightness() {
-    _syncBackground();
+    // Wait for theme rebuild before reading colors
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncBackground();
+    });
   }
 
   void _sendEvent(Map<String, dynamic> event) {
@@ -46,18 +49,15 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
   }
 
   void _syncBackground() {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final brightness = Theme.of(context).brightness;
+    // Send explicit values based on brightness to avoid timing issues
+    final isDark = brightness == Brightness.dark;
     _sendEvent({
       'action': 'setBackground',
-      'r': bg.r,
-      'g': bg.g,
-      'b': bg.b,
+      'r': isDark ? 0.07 : 0.98,
+      'g': isDark ? 0.07 : 0.98,
+      'b': isDark ? 0.09 : 0.99,
     });
-  }
-
-  void _onKeyTap(int index) {
-    ref.read(keyboardProvider.notifier).pressKey(index);
-    _sendEvent({'action': 'keyPress', 'keyIndex': index});
   }
 
   void _sendLabels(int layer) {
@@ -66,66 +66,78 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
     _sendEvent({'action': 'setLabels', 'labels': keymap.labelsForLayer(layer)});
   }
 
+  void _onKeyTap(int index) {
+    ref.read(keyboardProvider.notifier).pressKey(index);
+    _sendEvent({'action': 'keyPress', 'keyIndex': index});
+  }
+
   void _onLayerChange(int layer) {
     ref.read(keyboardProvider.notifier).setLayer(layer);
     _sendEvent({'action': 'layerChange', 'layer': layer});
     _sendLabels(layer);
   }
 
+  Widget _buildUnityView() {
+    return UnityWidget(
+      onUnityCreated: (controller) {
+        controller.resume();
+        ref.read(appProvider.notifier).setUnityController(controller);
+        Future.delayed(const Duration(milliseconds: 800), () {
+          if (mounted) {
+            _syncBackground();
+            _sendLabels(ref.read(keyboardProvider).currentLayer);
+          }
+        });
+      },
+      useAndroidViewSurface: false,
+    );
+  }
+
+  Widget _buildControls() {
+    return PointerInterceptor(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 6),
+          LayerSelector(onLayerChanged: _onLayerChange),
+          const SizedBox(height: 6),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Keyboard2D(onKeyTap: _onKeyTap),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            // Unity 3D view
-            Expanded(
-              flex: 5,
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(16),
-                ),
-                child: UnityWidget(
-                  onUnityCreated: (controller) {
-                    controller.resume();
-                    ref.read(appProvider.notifier).setUnityController(controller);
-                    // Sync state after Unity is ready
-                    Future.delayed(const Duration(milliseconds: 500), () {
-                      _syncBackground();
-                      _sendLabels(ref.read(keyboardProvider).currentLayer);
-                    });
-                  },
-                  useAndroidViewSurface: false,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            // Layer selector
-            PointerInterceptor(
-              child: LayerSelector(
-                onLayerChanged: _onLayerChange,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            // 2D keyboard tap area
-            Expanded(
-              flex: 3,
-              child: PointerInterceptor(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Keyboard2D(
-                    onKeyTap: _onKeyTap,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-          ],
+        child: OrientationBuilder(
+          builder: (context, orientation) {
+            if (orientation == Orientation.landscape) {
+              return Row(
+                children: [
+                  // Unity 3D view — left half
+                  Expanded(flex: 1, child: _buildUnityView()),
+                  // Controls — right half
+                  Expanded(flex: 1, child: _buildControls()),
+                ],
+              );
+            }
+            // Portrait
+            return Column(
+              children: [
+                Expanded(flex: 5, child: _buildUnityView()),
+                const SizedBox(height: 6),
+                Expanded(flex: 4, child: _buildControls()),
+              ],
+            );
+          },
         ),
       ),
     );

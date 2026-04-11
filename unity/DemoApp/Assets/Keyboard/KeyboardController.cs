@@ -95,18 +95,20 @@ public class KeyboardController : MonoBehaviour
                 var rend = key.GetComponent<Renderer>();
                 rend.material = mat;
 
-                // Label — parented to keyboard root (not key) to avoid
-                // non-uniform scale issues. Positioned just above key surface.
+                // Label — child of key so it moves with key press animation.
+                // Parent has non-uniform scale (KEY_SIZE, KEY_HEIGHT, KEY_SIZE).
+                // After Euler(90,0,0): text X→parent X, text Y→parent -Z, text Z→parent Y.
+                // Compensate each axis to get uniform world-space text.
+                float s = 0.00035f;
                 var labelGO = new GameObject($"Label_{keyList.Count}");
-                labelGO.transform.SetParent(transform, false);
-                labelGO.transform.localPosition = new Vector3(pos.x, KEY_HEIGHT + 0.0005f, pos.z);
+                labelGO.transform.SetParent(key.transform, false);
+                labelGO.transform.localPosition = new Vector3(0f, 0.55f, 0f);
                 labelGO.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-
-                // Scale: characterSize controls text size in world units.
-                // With characterSize=0.01 and fontSize=100, one char ≈ 0.01m = 10mm.
-                // We want chars to be about 60% of key width = 0.011m.
-                float textScale = 0.0004f;
-                labelGO.transform.localScale = Vector3.one * textScale;
+                labelGO.transform.localScale = new Vector3(
+                    s / KEY_SIZE,   // text width → parent X
+                    s / KEY_SIZE,   // text height → parent Z (after rotation)
+                    s / KEY_HEIGHT  // text depth → parent Y (after rotation)
+                );
 
                 var tm = labelGO.AddComponent<TextMesh>();
                 tm.text = "";
@@ -114,14 +116,8 @@ public class KeyboardController : MonoBehaviour
                 tm.characterSize = 1f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.alignment = TextAlignment.Center;
-                tm.color = new Color(0.95f, 0.95f, 0.95f);
+                tm.color = Color.white;
                 tm.fontStyle = FontStyle.Bold;
-
-                // Back-face culling: use GUI/Text Shader which only renders front
-                var labelRend = labelGO.GetComponent<MeshRenderer>();
-                var labelMat = labelRend.material;
-                var textShader = Shader.Find("GUI/Text Shader");
-                if (textShader != null) labelMat.shader = textShader;
 
                 keyList.Add(key);
                 rendererList.Add(rend);
