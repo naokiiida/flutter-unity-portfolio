@@ -67,3 +67,25 @@ assets/
 - Unity background light/dark sync has timing issues on first launch
 - Auto-rotation not working (AndroidManifest configChanges)
 - Increment 6 (visual polish: HRM aura, modState, materials) is TODO
+
+## Research & Constraints
+
+**Critical**: ZMK does NOT expose runtime layer state over BLE (only HID reports + battery). Phase 3 (BLE integration) will require either:
+1. Custom ZMK firmware to broadcast layer state
+2. Flutter UI simulation of layer state (no synchronization from device)
+
+See: `/Users/naokiiida/Documents/Vault/Umami/ZMK BLE GATT Protocol and Flutter Integration.md`
+
+### Vault Research Notes
+
+All research organized in `/Users/naokiiida/Documents/Vault/Umami/`:
+
+- **ZMK BLE GATT Protocol and Flutter Integration.md** — ZMK HID-over-BLE stack, characteristic discovery, GATT service layout, layer state limitations
+- **Unity 3D Keyboard Model Generation.md** — Procedural Cube generation, TextMesh label positioning, non-uniform scale compensation for labels
+- **Unity Flutter Message Handling and Keyboard Visualization.md** — JSON postMessage protocol, KeyboardController message dispatch, animation guard arrays
+- **ZMK OTA Firmware Update via Flutter.md** — MCUboot, SMP protocol, DFU workflow (Phase 3 blocker)
+- **BLE OTA Firmware Distribution Architecture.md** — Binary distribution strategy, firmware versioning, rollback mechanisms
+- **Flutter Unity BLE App Testing Strategy.md** — Physical device requirements, mock abstractions (UnityBridge, FlutterBluePlusMockable), test device: SOG06 Android 14
+- **Flutter AI Agent Skills Workflows and Pain Points.md** — Agent training data limitations, design token contracts, marionette_mcp for runtime verification
+
+Use these when implementing Phase 2-3 or debugging Unity/BLE integration issues.
