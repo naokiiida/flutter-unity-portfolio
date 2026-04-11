@@ -51,11 +51,20 @@ public class KeyboardController : MonoBehaviour
 
     void Start()
     {
-        var cube = GameObject.Find("Cube");
-        if (cube != null) Destroy(cube);
-
+        CleanupScene();
         BuildKeyboard();
         BuildBasePlates();
+    }
+
+    void CleanupScene()
+    {
+        // Remove DemoApp leftovers
+        var names = new[] { "Cube", "Canvas", "Canvas_cool", "EventSystem", "GameManager" };
+        foreach (var n in names)
+        {
+            var go = GameObject.Find(n);
+            if (go != null) Destroy(go);
+        }
     }
 
     void BuildKeyboard()
@@ -75,6 +84,7 @@ public class KeyboardController : MonoBehaviour
                 var pos = GridToWorld(r, c);
                 pos.y = KEY_HEIGHT * 0.5f;
 
+                // Key cube
                 var key = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 key.name = $"Key_{keyList.Count}";
                 key.transform.SetParent(transform, false);
@@ -85,31 +95,33 @@ public class KeyboardController : MonoBehaviour
                 var rend = key.GetComponent<Renderer>();
                 rend.material = mat;
 
-                // Label — parent scale is (KEY_SIZE, KEY_HEIGHT, KEY_SIZE), so we
-                // must compensate to get consistent world-space text size.
-                float labelWorldSize = 0.006f;
+                // Label — parented to keyboard root (not key) to avoid
+                // non-uniform scale issues. Positioned just above key surface.
                 var labelGO = new GameObject($"Label_{keyList.Count}");
-                labelGO.transform.SetParent(key.transform, false);
-                labelGO.transform.localPosition = new Vector3(0f, KEY_HEIGHT * 0.52f, 0f);
+                labelGO.transform.SetParent(transform, false);
+                labelGO.transform.localPosition = new Vector3(pos.x, KEY_HEIGHT + 0.0005f, pos.z);
                 labelGO.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                labelGO.transform.localScale = new Vector3(
-                    labelWorldSize / KEY_SIZE,
-                    labelWorldSize / KEY_SIZE,  // Z in parent becomes Y after rotation
-                    labelWorldSize / KEY_HEIGHT
-                );
+
+                // Scale: characterSize controls text size in world units.
+                // With characterSize=0.01 and fontSize=100, one char ≈ 0.01m = 10mm.
+                // We want chars to be about 60% of key width = 0.011m.
+                float textScale = 0.0004f;
+                labelGO.transform.localScale = Vector3.one * textScale;
 
                 var tm = labelGO.AddComponent<TextMesh>();
                 tm.text = "";
-                tm.fontSize = 48;
-                tm.characterSize = 0.5f;
+                tm.fontSize = 100;
+                tm.characterSize = 1f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.alignment = TextAlignment.Center;
                 tm.color = new Color(0.95f, 0.95f, 0.95f);
                 tm.fontStyle = FontStyle.Bold;
 
-                // Ensure text renders on top of key surface
+                // Back-face culling: use GUI/Text Shader which only renders front
                 var labelRend = labelGO.GetComponent<MeshRenderer>();
-                labelRend.sortingOrder = 1;
+                var labelMat = labelRend.material;
+                var textShader = Shader.Find("GUI/Text Shader");
+                if (textShader != null) labelMat.shader = textShader;
 
                 keyList.Add(key);
                 rendererList.Add(rend);
@@ -196,7 +208,7 @@ public class KeyboardController : MonoBehaviour
 
     public void HandleEvent(string json)
     {
-        if (keys == null) return; // not initialized yet
+        if (keys == null) return;
 
         var obj = JObject.Parse(json);
         string action = obj["action"]?.ToString();
@@ -233,7 +245,6 @@ public class KeyboardController : MonoBehaviour
                 float b = obj["b"]?.ToObject<float>() ?? 0.14f;
                 if (Camera.main != null)
                     Camera.main.backgroundColor = new Color(r, g, b);
-                // Also update base plate color to complement
                 float baseBright = (r + g + b) / 3f > 0.5f ? 0.15f : 0.22f;
                 foreach (var rend in basePlateRenderers)
                     rend.material.color = new Color(baseBright, baseBright, baseBright + 0.02f);
@@ -248,13 +259,11 @@ public class KeyboardController : MonoBehaviour
         var rest = restPositions[idx];
         var pressed = rest + Vector3.down * PRESS_DEPTH;
 
-        // Press down
         for (float e = 0; e < PRESS_DURATION; e += Time.deltaTime)
         {
             t.localPosition = Vector3.Lerp(rest, pressed, e / PRESS_DURATION);
             yield return null;
         }
-        // Release
         for (float e = 0; e < PRESS_DURATION; e += Time.deltaTime)
         {
             t.localPosition = Vector3.Lerp(pressed, rest, e / PRESS_DURATION);
@@ -267,7 +276,6 @@ public class KeyboardController : MonoBehaviour
     IEnumerator AnimateLayerChange(int layer)
     {
         Color target = LAYER_COLORS[layer];
-        // Read current color from first key to handle interrupted transitions
         Color from = keyRenderers[0].material.color;
         currentLayer = layer;
 
