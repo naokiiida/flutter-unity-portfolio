@@ -8,15 +8,15 @@ device := env("DEVICE_ID", "QV77223BCK")
 default:
     @just --list
 
-# Flutter build debug APK
+# Full APK build (slow, ~2min) — use only for CI or clean builds
 build:
     flutter build apk --debug
 
-# Install debug APK on device
+# Incremental install (~10s) — USE THIS for daily Flutter/Dart dev
 install:
     flutter install -d {{device}} --debug
 
-# Build + install
+# Clean APK build + install — use when install alone acts stale
 bi: build install
 
 # Unity headless export for Android
@@ -72,6 +72,10 @@ fmt:
 clean:
     flutter clean
     rm -rf android/unityLibrary ios/UnityLibrary
+
+# BLE dev: run with debug flag
+ble-test:
+    flutter run -d {{device}} --dart-define=BLE_DEBUG=true
 
 # Check what device is connected
 devices:

@@ -17,7 +17,9 @@ just test           # flutter test
 ```
 
 **When to use which:**
-- Dart/Flutter changes only → `just bi` (~10s)
+- Dart/Flutter changes only → `just install` (~10s) — incremental, use this for daily dev
+- `just build` — full APK build, only needed for CI or clean builds
+- `just bi` — `build` + `install` in sequence, use only when you need a verified clean APK
 - Unity C# changes → `just full` (~3min)
 - New Unity scene objects → `just full-setup` (~4min)
 
