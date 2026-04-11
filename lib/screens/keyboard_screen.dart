@@ -60,9 +60,16 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
     _sendEvent({'action': 'keyPress', 'keyIndex': index});
   }
 
+  void _sendLabels(int layer) {
+    final keymap = ref.read(keymapDataProvider).valueOrNull;
+    if (keymap == null) return;
+    _sendEvent({'action': 'setLabels', 'labels': keymap.labelsForLayer(layer)});
+  }
+
   void _onLayerChange(int layer) {
     ref.read(keyboardProvider.notifier).setLayer(layer);
     _sendEvent({'action': 'layerChange', 'layer': layer});
+    _sendLabels(layer);
   }
 
   @override
@@ -82,8 +89,11 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
                   onUnityCreated: (controller) {
                     controller.resume();
                     ref.read(appProvider.notifier).setUnityController(controller);
-                    // Sync background after Unity is ready
-                    Future.delayed(const Duration(milliseconds: 500), _syncBackground);
+                    // Sync state after Unity is ready
+                    Future.delayed(const Duration(milliseconds: 500), () {
+                      _syncBackground();
+                      _sendLabels(ref.read(keyboardProvider).currentLayer);
+                    });
                   },
                   useAndroidViewSurface: false,
                 ),

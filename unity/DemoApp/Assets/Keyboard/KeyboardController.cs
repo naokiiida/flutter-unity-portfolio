@@ -39,8 +39,12 @@ public class KeyboardController : MonoBehaviour
 
     private static readonly Color BASE_COLOR = new Color(0.18f, 0.18f, 0.20f);
 
+    private const float LABEL_SIZE = 0.0028f;
+    private const float LABEL_Y_OFFSET = 0.0045f;
+
     private GameObject[] keys;
     private Renderer[] keyRenderers;
+    private TextMesh[] keyLabels;
     private Vector3[] restPositions;
     private bool[] animating;
     private int keyCount;
@@ -61,6 +65,7 @@ public class KeyboardController : MonoBehaviour
     {
         var keyList = new List<GameObject>();
         var rendererList = new List<Renderer>();
+        var labelList = new List<TextMesh>();
         var posList = new List<Vector3>();
         var shader = FindShader();
 
@@ -83,14 +88,32 @@ public class KeyboardController : MonoBehaviour
                 var rend = key.GetComponent<Renderer>();
                 rend.material = mat;
 
+                // Label
+                var labelGO = new GameObject($"Label_{keyList.Count}");
+                labelGO.transform.SetParent(key.transform, false);
+                labelGO.transform.localPosition = new Vector3(0f, LABEL_Y_OFFSET, 0f);
+                labelGO.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                labelGO.transform.localScale = Vector3.one * LABEL_SIZE;
+
+                var tm = labelGO.AddComponent<TextMesh>();
+                tm.text = "";
+                tm.fontSize = 64;
+                tm.characterSize = 1f;
+                tm.anchor = TextAnchor.MiddleCenter;
+                tm.alignment = TextAlignment.Center;
+                tm.color = Color.white;
+                tm.fontStyle = FontStyle.Bold;
+
                 keyList.Add(key);
                 rendererList.Add(rend);
+                labelList.Add(tm);
                 posList.Add(pos);
             }
         }
 
         keys = keyList.ToArray();
         keyRenderers = rendererList.ToArray();
+        keyLabels = labelList.ToArray();
         restPositions = posList.ToArray();
         keyCount = keys.Length;
         animating = new bool[keyCount];
@@ -185,6 +208,15 @@ public class KeyboardController : MonoBehaviour
                 {
                     if (layerCoroutine != null) StopCoroutine(layerCoroutine);
                     layerCoroutine = StartCoroutine(AnimateLayerChange(layer));
+                }
+                break;
+
+            case "setLabels":
+                var labels = obj["labels"]?.ToObject<string[]>();
+                if (labels != null)
+                {
+                    for (int i = 0; i < keyCount && i < labels.Length; i++)
+                        keyLabels[i].text = labels[i];
                 }
                 break;
 
