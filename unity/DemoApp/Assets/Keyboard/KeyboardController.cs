@@ -39,9 +39,6 @@ public class KeyboardController : MonoBehaviour
 
     private static readonly Color BASE_COLOR = new Color(0.18f, 0.18f, 0.20f);
 
-    private const float LABEL_SIZE = 0.0028f;
-    private const float LABEL_Y_OFFSET = 0.0045f;
-
     private GameObject[] keys;
     private Renderer[] keyRenderers;
     private TextMesh[] keyLabels;
@@ -88,21 +85,31 @@ public class KeyboardController : MonoBehaviour
                 var rend = key.GetComponent<Renderer>();
                 rend.material = mat;
 
-                // Label
+                // Label — parent scale is (KEY_SIZE, KEY_HEIGHT, KEY_SIZE), so we
+                // must compensate to get consistent world-space text size.
+                float labelWorldSize = 0.006f;
                 var labelGO = new GameObject($"Label_{keyList.Count}");
                 labelGO.transform.SetParent(key.transform, false);
-                labelGO.transform.localPosition = new Vector3(0f, LABEL_Y_OFFSET, 0f);
+                labelGO.transform.localPosition = new Vector3(0f, KEY_HEIGHT * 0.52f, 0f);
                 labelGO.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                labelGO.transform.localScale = Vector3.one * LABEL_SIZE;
+                labelGO.transform.localScale = new Vector3(
+                    labelWorldSize / KEY_SIZE,
+                    labelWorldSize / KEY_SIZE,  // Z in parent becomes Y after rotation
+                    labelWorldSize / KEY_HEIGHT
+                );
 
                 var tm = labelGO.AddComponent<TextMesh>();
                 tm.text = "";
-                tm.fontSize = 64;
-                tm.characterSize = 1f;
+                tm.fontSize = 48;
+                tm.characterSize = 0.5f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.alignment = TextAlignment.Center;
-                tm.color = Color.white;
+                tm.color = new Color(0.95f, 0.95f, 0.95f);
                 tm.fontStyle = FontStyle.Bold;
+
+                // Ensure text renders on top of key surface
+                var labelRend = labelGO.GetComponent<MeshRenderer>();
+                labelRend.sortingOrder = 1;
 
                 keyList.Add(key);
                 rendererList.Add(rend);
