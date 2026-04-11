@@ -166,6 +166,8 @@ public class KeyboardController : MonoBehaviour
 
     public void HandleEvent(string json)
     {
+        if (keys == null) return; // not initialized yet
+
         var obj = JObject.Parse(json);
         string action = obj["action"]?.ToString();
 
