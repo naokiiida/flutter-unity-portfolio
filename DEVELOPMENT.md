@@ -120,9 +120,11 @@ cd ios && pod install
 | Package | Purpose | Status |
 |---------|---------|--------|
 | [`flutter_unity_widget_2`](https://pub.dev/packages/flutter_unity_widget_2) | Embed Unity in Flutter | Build-verified with Unity 6 |
-| [`flutter_blue_plus`](https://pub.dev/packages/flutter_blue_plus) | BLE communication with ZMK keyboard | Planned |
-| [`mcumgr_flutter`](https://pub.dev/packages/mcumgr_flutter) | OTA firmware update via MCUboot/SMP | Planned (requires custom ZMK build) |
-| [`flutter_riverpod`](https://pub.dev/packages/flutter_riverpod) | State management | Planned |
+| [`flutter_riverpod`](https://pub.dev/packages/flutter_riverpod) | State management (StateNotifier) | In use |
+| [`flutter_blue_plus`](https://pub.dev/packages/flutter_blue_plus) | BLE scan, connect, battery reading | In use |
+| [`nordic_dfu`](https://pub.dev/packages/nordic_dfu) | OTA firmware update (Adafruit bootloader) | In use |
+| [`permission_handler`](https://pub.dev/packages/permission_handler) | Android BLE permission requests | In use |
+| [`file_picker`](https://pub.dev/packages/file_picker) | DFU ZIP file selection | In use |
 
 > The original `flutter_unity_widget` (upstream) has a Kotlin compilation error with Unity 6 (`UnityPlayerUtils.kt` type mismatch). The fork `flutter_unity_widget_2` fixes this. Both share the same Java package name (`com.xraph.plugin.flutter_unity_widget`).
 
