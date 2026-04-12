@@ -8,7 +8,7 @@ plugins {
 // flutter. variables commented for backwards compatibility with Flutter 3.16 and 3.19.
 android {
     namespace = "com.naokiiida.flutter_unity_portfolio"
-    compileSdk = 34 // flutter.compileSdkVersion
+    compileSdk = 36 // flutter.compileSdkVersion
     // ndkVersion = flutter.ndkVersion
 
     compileOptions {
