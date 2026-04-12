@@ -17,6 +17,7 @@ class OtaState {
   final String? deviceName;
   final String? errorMessage;
   final bool reconnected;
+  final String? firmwareVersion;
 
   const OtaState({
     this.status = OtaStatus.idle,
@@ -27,6 +28,7 @@ class OtaState {
     this.deviceName,
     this.errorMessage,
     this.reconnected = false,
+    this.firmwareVersion,
   });
 
   OtaState copyWith({
@@ -38,6 +40,7 @@ class OtaState {
     String? deviceName,
     String? errorMessage,
     bool? reconnected,
+    String? firmwareVersion,
     bool clearError = false,
   }) =>
       OtaState(
@@ -49,6 +52,7 @@ class OtaState {
         deviceName: deviceName ?? this.deviceName,
         errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
         reconnected: reconnected ?? this.reconnected,
+        firmwareVersion: firmwareVersion ?? this.firmwareVersion,
       );
 }
 
@@ -269,11 +273,13 @@ class OtaNotifier extends StateNotifier<OtaState> {
   Future<void> _tryReconnect(BluetoothDevice device) async {
     try {
       await device.connect(timeout: const Duration(seconds: 10));
+      final version = await _readFirmwareVersion(device);
       await device.disconnect();
       if (mounted) {
         state = state.copyWith(
           status: OtaStatus.success,
           reconnected: true,
+          firmwareVersion: version,
         );
       }
     } catch (_) {
@@ -285,6 +291,54 @@ class OtaNotifier extends StateNotifier<OtaState> {
         );
       }
     }
+  }
+
+  /// Connect to a user-selected device, read firmware version, disconnect.
+  Future<void> verifyDevice(BluetoothDevice device) async {
+    try {
+      await device.connect(timeout: const Duration(seconds: 10));
+      final version = await _readFirmwareVersion(device);
+      await device.disconnect();
+      if (mounted) {
+        state = state.copyWith(
+          reconnected: true,
+          firmwareVersion: version,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        state = state.copyWith(
+          errorMessage: '接続失敗: $e',
+        );
+      }
+    }
+  }
+
+  /// Read DIS Firmware Revision String (0x180A / 0x2A26).
+  Future<String?> _readFirmwareVersion(BluetoothDevice device) async {
+    try {
+      final services = await device.discoverServices();
+      for (final s in services) {
+        // Device Information Service
+        if (s.uuid == Guid('180a')) {
+          for (final c in s.characteristics) {
+            // Firmware Revision String
+            if (c.uuid == Guid('2a26')) {
+              final val = await c.read();
+              if (val.isNotEmpty) return String.fromCharCodes(val);
+            }
+          }
+          // Fallback: Software Revision String
+          for (final c in s.characteristics) {
+            if (c.uuid == Guid('2a28')) {
+              final val = await c.read();
+              if (val.isNotEmpty) return String.fromCharCodes(val);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   void reset() {
@@ -404,25 +458,53 @@ class OtaScreen extends ConsumerWidget {
                 color: theme.colorScheme.primaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.check_circle,
-                          color: theme.colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          ota.reconnected
-                              ? 'ファームウェア更新が完了しました！\nデバイスの再起動を確認済みです。'
-                              : 'ファームウェア転送が完了しました。\nデバイスが見つかりませんでした — 手動で再接続してください。',
+                      Row(
+                        children: [
+                          Icon(Icons.check_circle,
+                              color: theme.colorScheme.primary),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              ota.reconnected
+                                  ? 'ファームウェア更新が完了しました！'
+                                  : 'ファームウェア転送が完了しました。',
+                              style: TextStyle(
+                                  color: theme.colorScheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (ota.firmwareVersion != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'ファームウェアバージョン: ${ota.firmwareVersion}',
                           style: TextStyle(
                               color: theme.colorScheme.onPrimaryContainer),
                         ),
-                      ),
+                      ],
+                      if (!ota.reconnected) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'デバイスが自動検出できませんでした。',
+                          style: TextStyle(
+                              color: theme.colorScheme.onPrimaryContainer),
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
+              if (!ota.reconnected || ota.firmwareVersion == null)
+                FilledButton.tonal(
+                  onPressed: () => _showDevicePicker(context, ref),
+                  child: const Text('手動でデバイスを確認'),
+                ),
+              const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () => ref.read(otaProvider.notifier).reset(),
                 child: const Text('別のファームウェアを更新'),
@@ -453,6 +535,18 @@ class OtaScreen extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  void _showDevicePicker(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => _DevicePickerSheet(
+        onDeviceSelected: (device) {
+          Navigator.pop(ctx);
+          ref.read(otaProvider.notifier).verifyDevice(device);
+        },
       ),
     );
   }
@@ -506,6 +600,120 @@ class OtaScreen extends ConsumerWidget {
         ),
         if (trailing != null) trailing,
       ],
+    );
+  }
+}
+
+class _DevicePickerSheet extends StatefulWidget {
+  final void Function(BluetoothDevice) onDeviceSelected;
+  const _DevicePickerSheet({required this.onDeviceSelected});
+
+  @override
+  State<_DevicePickerSheet> createState() => _DevicePickerSheetState();
+}
+
+class _DevicePickerSheetState extends State<_DevicePickerSheet> {
+  List<BluetoothDevice> _bonded = [];
+  List<ScanResult> _scanResults = [];
+  bool _scanning = false;
+  StreamSubscription<List<ScanResult>>? _scanSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBondedAndScan();
+  }
+
+  @override
+  void dispose() {
+    _scanSub?.cancel();
+    FlutterBluePlus.stopScan();
+    super.dispose();
+  }
+
+  Future<void> _loadBondedAndScan() async {
+    try {
+      final bonded = await FlutterBluePlus.bondedDevices;
+      final system = await FlutterBluePlus.systemDevices([]);
+      final ids = bonded.map((d) => d.remoteId).toSet();
+      for (final d in system) {
+        if (!ids.contains(d.remoteId)) bonded.add(d);
+      }
+      if (mounted) setState(() => _bonded = bonded);
+    } catch (_) {}
+
+    setState(() => _scanning = true);
+    _scanSub = FlutterBluePlus.onScanResults.listen((results) {
+      if (mounted) {
+        setState(() {
+          _scanResults = results
+              .where((r) => r.advertisementData.advName.isNotEmpty)
+              .toList();
+        });
+      }
+    });
+    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 10));
+    if (mounted) setState(() => _scanning = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('デバイスを選択', style: theme.textTheme.titleMedium),
+              const Spacer(),
+              if (_scanning)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_bonded.isNotEmpty) ...[
+            Text('ペアリング済み',
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.outline)),
+            ..._bonded.map((d) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.bluetooth_connected, size: 20),
+                  title: Text(d.platformName.isNotEmpty
+                      ? d.platformName
+                      : d.remoteId.str),
+                  subtitle:
+                      Text(d.remoteId.str, style: theme.textTheme.bodySmall),
+                  onTap: () => widget.onDeviceSelected(d),
+                )),
+            const Divider(),
+          ],
+          if (_scanResults.isNotEmpty) ...[
+            Text('スキャン結果',
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.outline)),
+            ..._scanResults.map((r) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.bluetooth, size: 20),
+                  title: Text(r.advertisementData.advName),
+                  subtitle: Text('${r.device.remoteId.str}  RSSI: ${r.rssi}',
+                      style: theme.textTheme.bodySmall),
+                  onTap: () => widget.onDeviceSelected(r.device),
+                )),
+          ],
+          if (_bonded.isEmpty && _scanResults.isEmpty && !_scanning)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: Text('デバイスが見つかりません')),
+            ),
+        ],
+      ),
     );
   }
 }
