@@ -6,6 +6,7 @@ import 'package:flutter_unity_widget_2/flutter_unity_widget_2.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../providers/app_state.dart';
+import '../providers/ble_provider.dart';
 import '../providers/keyboard_state.dart';
 import '../widgets/keyboard_2d.dart';
 import '../widgets/layer_selector.dart';
@@ -115,7 +116,25 @@ class _KeyboardScreenState extends ConsumerState<KeyboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bleStatus = ref.watch(bleProvider.select((s) => s.status));
+
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Sync24'),
+        actions: [
+          IconButton(
+            icon: Icon(
+              bleStatus == BleStatus.connected
+                  ? Icons.bluetooth_connected
+                  : Icons.bluetooth,
+              color: bleStatus == BleStatus.connected
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+            ),
+            onPressed: () => Navigator.pushNamed(context, '/ble'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: OrientationBuilder(
           builder: (context, orientation) {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'screens/ble_screen.dart';
 import 'screens/keyboard_screen.dart';
+import 'screens/ota_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: App()));
@@ -33,6 +35,10 @@ class App extends StatelessWidget {
         useMaterial3: true,
       ),
       home: const KeyboardScreen(),
+      routes: {
+        '/ble': (context) => const BleScreen(),
+        '/ota': (context) => const OtaScreen(),
+      },
     );
   }
 }
