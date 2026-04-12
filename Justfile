@@ -73,6 +73,35 @@ clean:
     flutter clean
     rm -rf android/unityLibrary ios/UnityLibrary
 
+# ZMK firmware build + DFU package (requires adafruit-nrfutil)
+zmk_config := "/Users/naokiiida/Documents/1_personal/keyboard/zmk-config-sync24"
+
+# Build ZMK left half and generate DFU zip
+zmk-left:
+    cd {{zmk_config}} && make left
+    adafruit-nrfutil dfu genpkg \
+        --dev-type 0x0052 \
+        --application {{zmk_config}}/build/zephyr/zmk.hex \
+        {{zmk_config}}/build/zmk-left-dfu.zip
+    @echo "DFU package: {{zmk_config}}/build/zmk-left-dfu.zip"
+
+# Build ZMK right half and generate DFU zip
+zmk-right:
+    cd {{zmk_config}} && make right
+    adafruit-nrfutil dfu genpkg \
+        --dev-type 0x0052 \
+        --application {{zmk_config}}/build/zephyr/zmk.hex \
+        {{zmk_config}}/build/zmk-right-dfu.zip
+    @echo "DFU package: {{zmk_config}}/build/zmk-right-dfu.zip"
+
+# Generate DFU zip from existing build (no rebuild)
+dfu-package side="left":
+    adafruit-nrfutil dfu genpkg \
+        --dev-type 0x0052 \
+        --application {{zmk_config}}/build/zephyr/zmk.hex \
+        {{zmk_config}}/build/zmk-{{side}}-dfu.zip
+    @echo "DFU package: {{zmk_config}}/build/zmk-{{side}}-dfu.zip"
+
 # BLE dev: run with debug flag
 ble-test:
     flutter run -d {{device}} --dart-define=BLE_DEBUG=true
