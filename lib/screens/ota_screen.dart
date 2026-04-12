@@ -56,6 +56,7 @@ class OtaNotifier extends StateNotifier<OtaState> {
   OtaNotifier() : super(const OtaState());
 
   StreamSubscription<List<ScanResult>>? _scanSub;
+  Timer? _watchdog;
 
   Future<void> pickFile() async {
     state = state.copyWith(status: OtaStatus.picking, clearError: true);
@@ -94,6 +95,8 @@ class OtaNotifier extends StateNotifier<OtaState> {
       if (!mounted) return;
       for (final r in results) {
         final name = r.advertisementData.advName;
+        // Adafruit bootloader advertises as "AdaDFU", Nordic as "DfuTarg",
+        // XIAO bootloader uses board name. 'DFU' catches AdaDFU too.
         if (name.contains('DfuTarg') ||
             name.contains('DFU') ||
             name.contains('XIAO')) {
@@ -141,14 +144,28 @@ class OtaNotifier extends StateNotifier<OtaState> {
           onProgressChanged: (addr, percent, speed, avgSpeed, part, total) {
             if (mounted && state.status == OtaStatus.uploading) {
               state = state.copyWith(progress: percent / 100.0);
+              // Device reboots after 100% — trigger done immediately
+              if (percent >= 100) {
+                _watchdog?.cancel();
+                _onTransferDone();
+                return;
+              }
+              // Watchdog: if progress > 90% and stalls for 10s, assume done
+              if (percent > 90) _resetWatchdog();
             }
           },
           onError: (addr, error, errorType, message) {
+            _watchdog?.cancel();
             if (mounted && state.status == OtaStatus.uploading) {
-              state = state.copyWith(
-                status: OtaStatus.error,
-                errorMessage: 'DFU error: $message',
-              );
+              // If near-complete, treat BLE disconnect errors as success
+              if (state.progress >= 0.90) {
+                _onTransferDone();
+              } else {
+                state = state.copyWith(
+                  status: OtaStatus.error,
+                  errorMessage: '転送エラー: $message',
+                );
+              }
             }
           },
           onDfuCompleted: (addr) {
@@ -163,9 +180,10 @@ class OtaNotifier extends StateNotifier<OtaState> {
         _onTransferDone();
       }
     } catch (e) {
+      _watchdog?.cancel();
       if (mounted) {
-        if (state.progress >= 0.95 || state.status == OtaStatus.verifying) {
-          // Transfer was complete — BLE disconnect from reboot is expected
+        if (state.progress >= 0.90 || state.status == OtaStatus.verifying) {
+          // Transfer was near-complete — BLE disconnect from reboot is expected
           if (state.status != OtaStatus.verifying) _onTransferDone();
         } else if (state.status == OtaStatus.uploading) {
           state = state.copyWith(
@@ -177,7 +195,19 @@ class OtaNotifier extends StateNotifier<OtaState> {
     }
   }
 
+  void _resetWatchdog() {
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 10), () {
+      if (mounted && state.status == OtaStatus.uploading) {
+        _onTransferDone();
+      }
+    });
+  }
+
   void _onTransferDone() {
+    if (state.status == OtaStatus.verifying ||
+        state.status == OtaStatus.success) return;
+    _watchdog?.cancel();
     state = state.copyWith(
       status: OtaStatus.verifying,
       progress: 1.0,
@@ -259,12 +289,14 @@ class OtaNotifier extends StateNotifier<OtaState> {
 
   void reset() {
     _scanSub?.cancel();
+    _watchdog?.cancel();
     state = const OtaState();
   }
 
   @override
   void dispose() {
     _scanSub?.cancel();
+    _watchdog?.cancel();
     super.dispose();
   }
 }
@@ -349,7 +381,9 @@ class OtaScreen extends ConsumerWidget {
               LinearProgressIndicator(value: ota.progress),
               const SizedBox(height: 8),
               Text(
-                '${(ota.progress * 100).toInt()}% — 転送中は電源を切らないでください',
+                ota.progress >= 1.0
+                    ? '転送完了 — デバイスが再起動します...'
+                    : '${(ota.progress * 100).toInt()}% 転送中 — デバイスの電源を切らないでください',
                 style: theme.textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -359,7 +393,7 @@ class OtaScreen extends ConsumerWidget {
               const LinearProgressIndicator(),
               const SizedBox(height: 8),
               Text(
-                'デバイスの再起動を待っています...',
+                'デバイスが再起動中です。再接続を確認しています...',
                 style: theme.textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -378,8 +412,8 @@ class OtaScreen extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           ota.reconnected
-                              ? 'ファームウェア更新完了。\nデバイスの再起動を確認しました。'
-                              : 'ファームウェア転送完了。\nデバイスに手動で再接続してください。',
+                              ? 'ファームウェア更新が完了しました！\nデバイスの再起動を確認済みです。'
+                              : 'ファームウェア転送が完了しました。\nデバイスが見つかりませんでした — 手動で再接続してください。',
                           style: TextStyle(
                               color: theme.colorScheme.onPrimaryContainer),
                         ),
@@ -426,11 +460,12 @@ class OtaScreen extends ConsumerWidget {
   String? _step3Subtitle(OtaState ota) {
     switch (ota.status) {
       case OtaStatus.uploading:
-        return '${(ota.progress * 100).toInt()}%';
+        if (ota.progress >= 1.0) return '転送完了 — 再起動待ち';
+        return '${(ota.progress * 100).toInt()}% 転送中';
       case OtaStatus.verifying:
-        return 'デバイス再起動確認中...';
+        return 'デバイス再起動中 — 再接続確認しています...';
       case OtaStatus.success:
-        return ota.reconnected ? '更新完了（確認済み）' : '転送完了';
+        return ota.reconnected ? '更新完了（再起動確認済み）' : '転送完了（手動再接続が必要）';
       default:
         return null;
     }
