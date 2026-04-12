@@ -659,60 +659,75 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('デバイスを選択', style: theme.textTheme.titleMedium),
-              const Spacer(),
-              if (_scanning)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_bonded.isNotEmpty) ...[
-            Text('ペアリング済み',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: theme.colorScheme.outline)),
-            ..._bonded.map((d) => ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.bluetooth_connected, size: 20),
-                  title: Text(d.platformName.isNotEmpty
-                      ? d.platformName
-                      : d.remoteId.str),
-                  subtitle:
-                      Text(d.remoteId.str, style: theme.textTheme.bodySmall),
-                  onTap: () => widget.onDeviceSelected(d),
-                )),
-            const Divider(),
-          ],
-          if (_scanResults.isNotEmpty) ...[
-            Text('スキャン結果',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: theme.colorScheme.outline)),
-            ..._scanResults.map((r) => ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.bluetooth, size: 20),
-                  title: Text(r.advertisementData.advName),
-                  subtitle: Text('${r.device.remoteId.str}  RSSI: ${r.rssi}',
-                      style: theme.textTheme.bodySmall),
-                  onTap: () => widget.onDeviceSelected(r.device),
-                )),
-          ],
-          if (_bonded.isEmpty && _scanResults.isEmpty && !_scanning)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text('デバイスが見つかりません')),
+    return DraggableScrollableSheet(
+      initialChildSize: 0.5,
+      minChildSize: 0.3,
+      maxChildSize: 0.8,
+      expand: false,
+      builder: (context, scrollController) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('デバイスを選択', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                if (_scanning)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
             ),
-        ],
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView(
+                controller: scrollController,
+                children: [
+                  if (_bonded.isNotEmpty) ...[
+                    Text('ペアリング済み',
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: theme.colorScheme.outline)),
+                    ..._bonded.map((d) => ListTile(
+                          dense: true,
+                          leading:
+                              const Icon(Icons.bluetooth_connected, size: 20),
+                          title: Text(d.platformName.isNotEmpty
+                              ? d.platformName
+                              : d.remoteId.str),
+                          subtitle: Text(d.remoteId.str,
+                              style: theme.textTheme.bodySmall),
+                          onTap: () => widget.onDeviceSelected(d),
+                        )),
+                    const Divider(),
+                  ],
+                  if (_scanResults.isNotEmpty) ...[
+                    Text('スキャン結果',
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: theme.colorScheme.outline)),
+                    ..._scanResults.map((r) => ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.bluetooth, size: 20),
+                          title: Text(r.advertisementData.advName),
+                          subtitle: Text(
+                              '${r.device.remoteId.str}  RSSI: ${r.rssi}',
+                              style: theme.textTheme.bodySmall),
+                          onTap: () => widget.onDeviceSelected(r.device),
+                        )),
+                  ],
+                  if (_bonded.isEmpty && _scanResults.isEmpty && !_scanning)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: Text('デバイスが見つかりません')),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
