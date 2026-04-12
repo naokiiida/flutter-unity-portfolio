@@ -2,6 +2,7 @@ set dotenv-load
 
 unity := "/Applications/Unity/Hub/Editor/6000.4.2f1/Unity.app/Contents/MacOS/Unity"
 unity_project := "unity/DemoApp"
+# SOG06 (mobile)  • QV77223BCK • android-arm64  • Android 14 (API 34)
 device := env("DEVICE_ID", "QV77223BCK")
 
 # List available recipes
@@ -11,6 +12,26 @@ default:
 # Full APK build (slow, ~2min) — use only for CI or clean builds
 build:
     flutter build apk --debug
+
+# Release APK build (optimized, smaller size)
+build-release:
+    flutter build apk --release
+
+# Release App Bundle for Play Store (recommended for distribution)
+build-appbundle:
+    flutter build appbundle --release
+
+# Release APK split by CPU architecture (arm64-v8a, armeabi-v7a, x86_64)
+build-split:
+    flutter build apk --release --split-per-abi
+
+# Release IPA for App Store (iOS, recommended for distribution)
+build-ipa:
+    flutter build ipa --release
+
+# Release iOS build (Xcode project, for local testing or enterprise)
+build-ios-release:
+    flutter build ios --release
 
 # Incremental install (~10s) — USE THIS for daily Flutter/Dart dev
 install:
